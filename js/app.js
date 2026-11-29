@@ -767,7 +767,8 @@
     if (!sc || !shopOn()) return "";
     const doc = sc.id && (Cloud.getScouters() || []).find((x) => x.id === sc.id);
     const id = (doc && doc.avatar) || sc.avatar || "";
-    return id && Avatars.has(id) ? id : "";
+    const hidden = doc ? !!doc.avatarOff : !!sc.avatarOff; // Shop → "Show on my profile" switched off
+    return id && !hidden && Avatars.has(id) ? id : "";
   }
   function scouterAvatar(sc, cls = "sc-avatar") {
     const bagel = bagelOf(sc);

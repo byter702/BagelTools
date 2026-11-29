@@ -4675,6 +4675,7 @@ img.bagel-av[data-rar="secret"] { --rc: #e8e6ff; }
 .sh-me b { font-family: var(--font-display); font-size: 1.05rem; }
 .sh-me-av { width: 64px; height: 64px; border-radius: 50%; flex: none; object-fit: cover; background: var(--surface-2); }
 .sh-me-av.bagel-av { animation: shBob 3.2s ease-in-out infinite; }
+.sh-show { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; font-size: .85rem; color: var(--text-dim); cursor: pointer; }
 .sh-prog { flex: 1; min-width: 180px; }
 .sh-prog-row { display: flex; justify-content: space-between; align-items: baseline; font-size: .85rem; color: var(--text-dim); margin-bottom: 6px; }
 .sh-prog-row b { font-family: var(--font-display); color: var(--text); font-size: 1.05rem; }

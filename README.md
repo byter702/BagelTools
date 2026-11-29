@@ -71,7 +71,8 @@ the owner account (`CONFIG.owner`) sees the page and the bagel avatars.
   `media/avatar ref/`, plus fifteen hand-made files in `media/bagels/` (Plain, Ocean, Samurai, Leviathan, Pharaoh,
   the Secret Hallow's End and Vampire Lord, and all eight in the Christmas Pack; all but Vampire Lord have their own
   reveal intros), each with a lite cut for small avatars. An equipped bagel replaces your profile picture everywhere: the leaderboard, Profile,
-  the scout pop-ups and robot locks on Match Scouting.
+  the scout pop-ups and robot locks on Match Scouting. The **Show on my profile** switch in the Shop hides it again
+  (your photo shows instead) without unequipping it.
 - **Duplicates** sell back for BB. **Boosts** (1.5×, 2× or 3× for an hour) multiply the BB you earn for new
   match and pit records. **Luck boosts** (2× for 3 packs, 3× or 5× for 5 packs) make Epic and rarer that many
   times as likely, taking the extra chance from Common.

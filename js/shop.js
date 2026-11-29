@@ -5,6 +5,7 @@
    Everything lives on the scouter's own doc (scouters/{id}), changed only in
    transactions so a purchase can't double-spend:
      avatars: { bagelId: count }   avatar: equipped bagel id ("" = photo)
+     avatarOff: true = keep the bagel equipped but show the profile photo instead
      boost:   { id, mult, until }  packsOpened, shopAt (last shop change)
    The bagels themselves are drawn by avatars.js.
    ========================================================================== */
@@ -38,6 +39,7 @@ const ShopUI = (() => {
   const owned = () => myDoc().avatars || {};
   const balance = () => { const d = myDoc(); return typeof d.bb === "number" ? d.bb : ((Store.getMe() || {}).bb || 0); };
   const equipped = () => { const id = myDoc().avatar; return id && Avatars.has(id) ? id : ""; };
+  const bagelShown = () => !myDoc().avatarOff;
   const activeBoost = () => { const b = myDoc().boost; return b && b.until > Date.now() ? b : null; };
   const activeLuck = () => { const l = myDoc().luck; return l && l.packs > 0 ? l : null; };
   const pct = (n) => String(+n.toFixed(2));
@@ -82,8 +84,9 @@ const ShopUI = (() => {
   });
   const equipTx = (id) => tx((cur) => {
     if (id && !((cur.avatars || {})[id] > 0)) throw new Error("NOT_OWNED");
-    return { patch: { avatar: id || "" } };
+    return { patch: { avatar: id || "", avatarOff: false } }; // equipping always shows it
   });
+  const showTx = (on) => tx(() => ({ patch: { avatarOff: !on } }));
   const boostTx = (b) => tx((cur) => {
     const bal = cur.bb || 0, now = Date.now(), act = cur.boost && cur.boost.until > now ? cur.boost : null;
     if (bal < b.price) throw new Error("FUNDS");
@@ -129,20 +132,22 @@ const ShopUI = (() => {
   const wallet = () => `<span class="sh-wallet" title="Your Bagel Bucks">${icon("coins")}<b>${balance().toLocaleString()}</b><small>BB</small></span>`;
 
   function draw() {
-    const cloudOn = !!db(), eq = equipped(), own = owned();
+    const cloudOn = !!db(), eq = equipped(), own = owned(), shown = !!eq && bagelShown();
     const have = Avatars.LIST.filter((a) => own[a.id] > 0).length, total = Avatars.LIST.length, b = activeBoost(), lk = activeLuck();
     root.innerHTML = H.pageHero({ ic: "shop", eyebrow: "BagelTools · Beta", title: "Bagel Shop", sub: "Open packs, collect every bagel, and boost the Bagel Bucks you earn.", side: wallet() })
       + (cloudOn ? "" : `<div class="card" style="margin-bottom:14px">${H.emptyState("lock", "The shop needs the cloud", "Your Bagel Bucks live in the cloud, so packs and boosts open once you're connected.")}</div>`)
       + `<section class="card sh-top">
-          <div class="sh-me">${eq ? Avatars.img(eq, "sh-me-av") : `<img class="sh-me-av" src="${esc(H.myPhoto())}" alt="" />`}
+          <div class="sh-me">${shown ? Avatars.img(eq, "sh-me-av") : `<img class="sh-me-av" src="${esc(H.myPhoto())}" alt="" />`}
             <div><span class="pg-eyebrow">Your avatar</span><b>${eq ? esc(Avatars.get(eq).name) : "Profile photo"}</b>
-              <span class="hint">${eq ? "It replaces your profile picture everywhere." : "Open a pack, then equip a bagel."}</span></div></div>
+              <span class="hint">${!eq ? "Open a pack, then equip a bagel." : shown ? "It replaces your profile picture everywhere." : "Hidden: your profile photo shows instead."}</span>
+              ${eq ? `<label class="sh-show"><span class="switch sm"><input type="checkbox" id="shShow" ${shown ? "checked" : ""}${cloudOn ? "" : " disabled"} /><span class="slider"></span></span>Show on my profile</label>` : ""}</div></div>
           <div class="sh-prog"><div class="sh-prog-row"><span>Collection</span><b>${have}<small>/${total}</small></b></div><div class="sh-bar"><i style="width:${(have / total * 100).toFixed(1)}%"></i></div></div>
           ${b ? `<div class="sh-boostchip">${icon("zap")}<span><b>${b.mult}× boost</b> <span data-boost-left>${fmtLeft(b.until - Date.now())}</span></span></div>` : ""}
           ${lk ? `<div class="sh-boostchip lk">${icon("dice")}<span><b>${lk.mult}× luck</b> ${lk.packs} ${lk.packs === 1 ? "pack" : "packs"}</span></div>` : ""}
         </section>
         <nav class="sh-tabs" role="tablist">${TABS.map(([id, label, ic]) => `<button role="tab" class="sh-tab${tab === id ? " on" : ""}" data-tab="${id}" aria-selected="${tab === id}">${icon(ic)}${label}</button>`).join("")}</nav>
         <div class="sh-body">${tab === "packs" ? packsHTML() : tab === "collection" ? collectionHTML() : boostsHTML()}</div>`;
+    const show = root.querySelector("#shShow"); if (show) show.onchange = () => setShown(show.checked);
     root.querySelectorAll("[data-tab]").forEach((x) => { x.onclick = () => { tab = x.dataset.tab; draw(); }; });
     root.querySelectorAll("[data-open]").forEach((x) => { x.onclick = () => openPack(x.dataset.open, Number(x.dataset.n) || 1); });
     root.querySelectorAll("[data-odds]").forEach((x) => { x.onclick = () => oddsDialog(x.dataset.odds); });
@@ -234,11 +239,21 @@ const ShopUI = (() => {
   async function equip(id) {
     try {
       await equipTx(id);
-      Store.setMe({ avatar: id || "" });
+      Store.setMe({ avatar: id || "", avatarOff: false });
       H.toast(id ? `${Avatars.get(id).name} equipped` : "Back to your profile photo");
       if (H.onAvatarChange) H.onAvatarChange();
       draw();
     } catch (e) { H.toast(errMsg(e), "err"); }
+  }
+  // Keep the bagel equipped but show (or hide) it in place of the profile photo.
+  async function setShown(on) {
+    try {
+      await showTx(on);
+      Store.setMe({ avatarOff: !on });
+      H.toast(on ? "Your bagel shows on your profile again" : "Bagel hidden: your profile photo shows instead");
+      if (H.onAvatarChange) H.onAvatarChange();
+    } catch (e) { H.toast(errMsg(e), "err"); }
+    draw();
   }
   async function buyLuck(lid) {
     const l = LUCK.find((x) => x.id === lid); if (!l) return;
