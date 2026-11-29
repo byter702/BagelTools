@@ -282,14 +282,21 @@
       db.collection("scouters").doc(scouterId).set({ id: scouterId, bb: Number(value) || 0 }, { merge: true })
         .catch(function (e) { log("setBBValue failed", e); });
     },
-    // Admin: set (or clear) any member's Discord id so the Parts bot can @ them,
-    // creating a minimal scouter doc if they've never logged in.
-    setScouterDiscord: function (scouterId, discord) {
+    // Admin: set (or clear) any member's Discord id so the Parts bot can @ them.
+    // Writes the member's NAME too, so a doc created for someone who's never logged
+    // in still associates with their roster entry (otherwise it's a nameless orphan
+    // the member list can't match back, and the id looks like it didn't save).
+    setScouterDiscord: function (scouterId, discord, first, last) {
       if (!this.enabled() || !scouterId) return Promise.resolve();
       var val = String(discord || "").trim();
-      var sc = (cache.scouters || []).find(function (s) { return s && s.id === scouterId; });
-      if (sc) sc.discord = val;   // optimistic so the admin table updates at once
-      return db.collection("scouters").doc(scouterId).set({ id: scouterId, discord: val, updatedAt: Date.now() }, { merge: true })
+      var doc = { id: scouterId, discord: val, updatedAt: Date.now() };
+      if (first) { doc.first = first; doc.last = last || ""; }
+      // optimistic: update, or insert a minimal record, so the admin table reflects it at once
+      var list = cache.scouters || (cache.scouters = []);
+      var sc = list.find(function (s) { return s && s.id === scouterId; });
+      if (sc) { sc.discord = val; if (first && !sc.first) { sc.first = first; sc.last = last || ""; } }
+      else list.push({ id: scouterId, discord: val, first: first || "", last: last || "" });
+      return db.collection("scouters").doc(scouterId).set(doc, { merge: true })
         .catch(function (e) { log("setScouterDiscord failed", e); throw e; });
     },
 
