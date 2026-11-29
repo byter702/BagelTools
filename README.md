@@ -206,9 +206,11 @@ by the browser — always go through a server.)
 
 ## Deploy
 
-It's a plain static site; the live build (<https://www.702tools.com/>) is hosted on **Vercel** — no build
-command, publish the project root. Any static host works (Netlify drop, GitHub Pages, etc.). Firebase is the
-only external moving part, and it's optional.
+It's a plain static site; the live build (<https://www.702tools.com/>) is hosted on **Cloudflare Pages**
+(free plan, project `bageltools`, also at <https://bageltools.pages.dev/>) — no build command, publish the
+project root. Every push to `main` deploys automatically. The domain is registered at Porkbun and its DNS runs
+on Cloudflare (email forwarding still goes through Porkbun's MX records). Any static host works (Netlify drop,
+GitHub Pages, etc.). Firebase is the only external moving part, and it's optional.
 
 ---
 
