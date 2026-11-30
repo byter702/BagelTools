@@ -799,7 +799,7 @@
         ["matchup", "Matchup", "swords", "Predict any match"]] },
     { id: "parts", name: "Parts", icon: "wrench", accent: "#fb923c", blurb: "Every robot part from Onshape to done, and who's building it",
       pages: [["parts", "Board", "wrench", "Projects, mechanisms, team"], ["myparts", "My Parts", "user", "What you're building"],
-        ["partsguide", "Guide", "info", "How Parts works"]] },
+        ["buylist", "Buy List", "coins", "Parts to order"], ["partsguide", "Guide", "info", "How Parts works"]] },
     { id: "shop", name: "Shop", icon: "shop", accent: "#c084fc", hidden: true, blurb: "Bagel avatars and boosts",
       pages: [["shop", "Shop", "shop", "Packs, bagels and boosts", { ownerOnly: true }]] },
     { id: "fantasy", name: "Fantasy", icon: "crown", accent: "#fb7185", hidden: true, blurb: "Draft robots, win Bagel Bucks",
@@ -968,6 +968,7 @@
       : window.ShopUI ? ShopUI.page(root) : (root.innerHTML = `<div class="card">${emptyState("shop", "The Shop didn't load", "Reload the page to try again.")}</div>`)) },
     parts: { title: "Parts", render: (root) => PartsUI.board(root) },
     myparts: { title: "My Parts", render: (root) => PartsUI.mine(root) },
+    buylist: { title: "Buy List", render: (root) => PartsUI.buyList(root) },
     partsguide: { title: "Parts Guide", render: (root) => PartsUI.guide(root) },
     bets: { title: "Fantasy", render: () => location.replace("#/fantasy") }, // old links
     data: { title: "Data", render: renderData },

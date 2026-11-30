@@ -234,7 +234,8 @@ const Parts = (() => {
         parts.push({ key, name: disp, rawName: raw, qty: parseInt(rec.qty, 10) || 1, type, stage, stages,
           done: !!stages.length && stage === stages.length - 1, resolved: !!rec.resolved, archived: !!rec.archived,
           overridden: !!rec.typeOverride, mechanism: m.name, mechId: m.id, project: m.project, onshapeUrl: m.link || null,
-          drawing: rec.drawing ? rec.drawing.name : null, dxf: rec.dxf ? rec.dxf.name : null, seq: rec.seq || 0 });
+          drawing: rec.drawing ? rec.drawing.name : null, dxf: rec.dxf ? rec.dxf.name : null, seq: rec.seq || 0,
+          buy: !!rec.buy, bought: !!rec.bought, vendor: rec.vendor || "", unitPrice: rec.unitPrice != null ? rec.unitPrice : null });
       }
       return { id: m.id, name: m.name, project: m.project, link: m.link || "", parts };
     });
@@ -395,17 +396,27 @@ const Parts = (() => {
 
   // Add one part by hand (no BOM): create it in the mechanism and drop it straight
   // onto the chosen category list. Returns its key so the UI can open it.
-  const addPart = (mechId, name, type) => mutate((s) => {
+  const addPart = (mechId, name, type, qty) => mutate((s) => {
     need(mechOf(s, mechId), "Unknown mechanism. Refresh the page and try again.");
     name = String(name || "").trim(); need(name, "Give the part a name.");
     const key = `${mechId}|${name.toLowerCase()}`;
     need(!s.parts[key], `“${name}” is already in this mechanism.`);
     const [cType, disp] = classify(name);
     const seq = Math.max(0, ...Object.values(s.parts).map((r) => r.seq || 0)) + 1;
-    const rec = { mech: mechId, name: disp, rawName: name, type: cType, qty: 1, stage: 0, resolved: false, firstSeen: new Date().toISOString(), seq, manual: true };
+    const q = Math.max(1, parseInt(qty, 10) || 1);
+    const rec = { mech: mechId, name: disp, rawName: name, type: cType, qty: q, stage: 0, resolved: false, firstSeen: new Date().toISOString(), seq, manual: true };
     if (type && type !== cType) { need(STAGES[type] || customIds(s).has(type), "Unknown list. Refresh the page."); rec.typeOverride = type; }
     s.parts[key] = rec;
     return key;
+  });
+
+  // ---- Buy list: parts flagged "need to buy", with vendor + price, then "ordered" ----
+  const setBuy = (key, on) => mutate((s) => { const r = partOr(s, key); if (on) r.buy = true; else { delete r.buy; delete r.bought; } });
+  const setBought = (key, on) => mutate((s) => { const r = partOr(s, key); if (on) r.bought = true; else delete r.bought; });
+  const setBuyField = (key, field, value) => mutate((s) => {
+    const r = partOr(s, key);
+    if (field === "vendor") { const v = String(value || "").trim(); if (v) r.vendor = v; else delete r.vendor; }
+    else if (field === "unitPrice") { const n = parseFloat(value); if (isFinite(n) && n >= 0) r.unitPrice = Math.round(n * 100) / 100; else delete r.unitPrice; }
   });
 
   /* ---- Part changes ------------------------------------------------------------ */
@@ -615,6 +626,7 @@ const Parts = (() => {
     addPerson, removePerson, updatePerson, assign,
     addComposite, removeComposite, previewImport, applyImport,
     addPart, setStage, setResolved, setArchived, removePart, setPartType, addCustomType, removeCustomType, setCatOrder, setCatColors,
+    setBuy, setBought, setBuyField,
     uploadFile, removeFile, fetchFile, exportCode, importCode,
   };
 })();

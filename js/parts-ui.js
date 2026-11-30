@@ -411,6 +411,8 @@ const PartsUI = (() => {
     return `<div class="bp-detail">
       <div class="bp-steps">${p.stages.map((st, i) => `<button type="button" class="bp-step${i <= p.stage ? " on" : ""}${i === p.stage ? " cur" : ""}" data-stage="${i}" data-key="${esc(p.key)}">
         <span>${i < p.stage ? icon("check") : i + 1}</span>${esc(st)}</button>`).join("")}</div>
+      <label class="bp-buytog${p.buy ? " on" : ""}"><input type="checkbox" data-buy="${esc(p.key)}" ${p.buy ? "checked" : ""} />
+        <span class="bp-buybox">${icon("check")}</span>${icon("coins")} Need to buy</label>
       ${who.length
         ? `<div class="bp-dfield"><span class="bp-dl">Assigned</span>
             <div class="bp-dchips">${who.map((x) => `<span class="bp-person-chip">${avatar(x, "bp-av xs")}${esc(x.name)}<button type="button" data-unassign="${esc(x.id)}" data-key="${esc(p.key)}" aria-label="Unassign ${esc(x.name)}">${icon("x")}</button></span>`).join("")}</div></div>`
@@ -535,6 +537,7 @@ const PartsUI = (() => {
       const el = e.target, d = el.dataset;
       if (d.movetype && el.value) return movePart(d.movetype, el.value === "__auto__" ? null : el.value);
       if (d.upload && el.files && el.files[0]) return upload(d.upload, d.key, el.files[0]);
+      if (d.buy != null) return run(Parts.setBuy(d.buy, el.checked));
     };
     // the whole person card is a button → Enter/Space activate it like a click
     root.onkeydown = (e) => {
@@ -732,13 +735,17 @@ const PartsUI = (() => {
     H.modal(`Add a part · ${esc(mech.name)}`, `<div class="bp-form">
       <p class="hint">Add one part without importing a BOM. It drops straight onto its list, and opens so you can set its progress, add a blueprint and assign someone.</p>
       <label class="field"><span>Part name</span><input id="apName" type="text" placeholder="e.g. Drive Rail Tube 2x1" autocomplete="off" spellcheck="false" /></label>
-      <label class="field"><span>Category</span><select id="apType">${types.map((t) => `<option value="${esc(t)}">${esc(typeInfo(t).label)}</option>`).join("")}</select></label>
+      <div class="bp-form-row">
+        <label class="field"><span>Category</span><select id="apType">${types.map((t) => `<option value="${esc(t)}">${esc(typeInfo(t).label)}</option>`).join("")}</select></label>
+        <label class="field bp-qtyfield"><span>How many to make</span><input id="apQty" type="number" min="1" step="1" value="1" inputmode="numeric" /></label>
+      </div>
       <div class="btn-row" style="justify-content:flex-end;margin-top:4px"><button class="btn primary" type="button" id="apGo">${icon("plus")} Add part</button></div>
     </div>`, (body, close) => {
-      const nameEl = body.querySelector("#apName"), typeEl = body.querySelector("#apType"), go = body.querySelector("#apGo");
+      const nameEl = body.querySelector("#apName"), typeEl = body.querySelector("#apType"), qtyEl = body.querySelector("#apQty"), go = body.querySelector("#apGo");
       const submit = () => {
         const n = nameEl.value.trim(); if (!n) { nameEl.focus(); return; }
-        run(Parts.addPart(mech.id, n, typeEl.value).then((key) => {
+        const q = Math.max(1, parseInt(qtyEl.value, 10) || 1);
+        run(Parts.addPart(mech.id, n, typeEl.value, q).then((key) => {
           close();
           activeMech = mech.id; activePerson = activeAlert = null; expandedKey = key;   // open it on its list
           redraw();
@@ -907,6 +914,50 @@ const PartsUI = (() => {
     };
   }
 
+  /* ===========================================================================
+     BUY LIST (#/buylist) — every part flagged "Need to buy", with vendor + price
+     ======================================================================== */
+  function buyList(root) {
+    if (!gate(root, buyList, "Buy List")) return;
+    const liveIds = new Set(liveProjects().map((p) => p.id));
+    const all = V.mechanisms.filter((m) => liveIds.has(m.project)).flatMap((m) => m.parts).filter((p) => p.buy && !p.archived);
+    const toBuy = all.filter((p) => !p.bought).sort((a, b) => a.name.localeCompare(b.name));
+    const ordered = all.filter((p) => p.bought).sort((a, b) => a.name.localeCompare(b.name));
+    const lineTotal = (p) => (p.unitPrice != null ? p.unitPrice * p.qty : null);
+    const grand = toBuy.reduce((s, p) => s + (p.unitPrice != null ? p.unitPrice * p.qty : 0), 0);
+    const money = (n) => n == null ? "" : "$" + Number(n).toFixed(2);
+
+    const rowHTML = (p, isOrdered) => `<tr class="bl-row${isOrdered ? " done" : ""}">
+      <td class="bl-check"><button type="button" class="bl-tick${isOrdered ? " on" : ""}" data-bought="${esc(p.key)}" data-on="${isOrdered ? "1" : "0"}" title="${isOrdered ? "Ordered — tap to move back to the Buy List" : "Mark as bought"}" aria-label="${isOrdered ? "Mark not bought" : "Mark bought"}">${icon("check")}</button></td>
+      <td class="bl-name"><b>${esc(p.name)}</b><span class="hint"> · ${esc(p.mechanism)}</span></td>
+      <td class="bl-qty num">${p.qty}</td>
+      <td class="bl-vendor"><input type="url" placeholder="Paste link…" value="${esc(p.vendor || "")}" data-buyfield="vendor" data-key="${esc(p.key)}" autocomplete="off" />${p.vendor ? `<a class="bl-vlink" href="${esc(p.vendor)}" target="_blank" rel="noopener" aria-label="Open vendor link">${icon("external")}</a>` : ""}</td>
+      <td class="bl-price num"><span class="bl-dollar">$</span><input type="number" min="0" step="0.01" placeholder="0.00" value="${p.unitPrice != null ? p.unitPrice : ""}" data-buyfield="unitPrice" data-key="${esc(p.key)}" inputmode="decimal" /></td>
+      <td class="bl-total num">${money(lineTotal(p)) || "—"}</td>
+    </tr>`;
+    const head = `<thead><tr><th class="bl-check"></th><th>Part Name</th><th class="num">Qty</th><th>Vendor Link</th><th class="num">Unit Price</th><th class="num">Total Price</th></tr></thead>`;
+    const tableOf = (rows) => `<div class="table-wrap"><table class="bl-table">${head}<tbody>${rows.map((p) => rowHTML(p, rows === ordered)).join("")}</tbody></table></div>`;
+
+    root.innerHTML = hero("Buy List", "Every part flagged “Need to buy”. Add a vendor link and unit price, then tick a part off once it's ordered.") +
+      `<section class="card bl-card">
+        <div class="sr-head"><h2 style="margin:0">${icon("coins")} Buy List: ${money(grand) || "$0.00"}</h2>
+          <span class="hint">${toBuy.length} ${toBuy.length === 1 ? "part" : "parts"} to order</span></div>
+        ${toBuy.length ? tableOf(toBuy) : `<p class="hint">${H.emptyState("coins", "Nothing to buy yet", "Open a part on the Board and tick “Need to buy” to add it here.")}</p>`}
+      </section>
+      ${ordered.length ? `<section class="card bl-card bl-ordered">
+        <div class="sr-head"><h3>${icon("check")} Ordered</h3><span class="hint">${ordered.length} ${ordered.length === 1 ? "part" : "parts"}</span></div>
+        ${tableOf(ordered)}</section>` : ""}`;
+
+    root.onclick = (e) => {
+      const tick = e.target.closest("[data-bought]");
+      if (tick) return run(Parts.setBought(tick.dataset.bought, tick.dataset.on !== "1"));
+    };
+    root.onchange = (e) => {
+      const f = e.target.closest("[data-buyfield]");
+      if (f) return run(Parts.setBuyField(f.dataset.key, f.dataset.buyfield, f.value));
+    };
+  }
+
   // Link my account to a teammate card (asks first: a misclick shouldn't make you someone else).
   function claim(personId) {
     const p = V.people.find((x) => x.id === personId); if (!p) return;
@@ -994,6 +1045,6 @@ const PartsUI = (() => {
   // Called by the router on every page change (the page being drawn sets it again).
   function unmount() { mounted = null; pending = false; }
 
-  return { init, board, mine, guide, unmount };
+  return { init, board, mine, buyList, guide, unmount };
 })();
 window.PartsUI = PartsUI;
