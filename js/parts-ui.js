@@ -128,7 +128,9 @@ const PartsUI = (() => {
   function redraw(scope) {
     if (!mounted || !mounted.root.isConnected) { mounted = null; return; }
     const a = document.activeElement;
-    if (isDragging || (a && mounted.root.contains(a) && a.matches("input:not([type=file]), textarea") && a.value)) {
+    // Only defer a redraw for in-progress TEXT entry; a focused checkbox/radio (its
+    // .value is "on") must NOT block it, or toggles like "Need to buy" look dead.
+    if (isDragging || (a && mounted.root.contains(a) && a.matches("input:not([type=file]):not([type=checkbox]):not([type=radio]), textarea") && a.value)) {
       pending = true; pendingScope = strongerScope(pendingScope, scope); return;
     }
     pending = false;
@@ -537,7 +539,7 @@ const PartsUI = (() => {
       const el = e.target, d = el.dataset;
       if (d.movetype && el.value) return movePart(d.movetype, el.value === "__auto__" ? null : el.value);
       if (d.upload && el.files && el.files[0]) return upload(d.upload, d.key, el.files[0]);
-      if (d.buy != null) return run(Parts.setBuy(d.buy, el.checked));
+      if (d.buy != null) { const tog = el.closest(".bp-buytog"); if (tog) tog.classList.toggle("on", el.checked); return run(Parts.setBuy(d.buy, el.checked)); }
     };
     // the whole person card is a button → Enter/Space activate it like a click
     root.onkeydown = (e) => {
