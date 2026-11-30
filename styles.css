@@ -3916,8 +3916,9 @@ input, textarea, select, [contenteditable="true"] { caret-color: auto; }
 .bl-tick.on { background: var(--success); border-color: var(--success); color: #fff; }
 .bl-name b { font-weight: 800; }
 .bl-qty { font-variant-numeric: tabular-nums; font-weight: 700; }
+.bl-qty input { width: 64px; text-align: right; }
 .bl-vendor { min-width: 160px; }
-.bl-vendor input, .bl-price input { min-height: 34px; padding: 5px 9px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: .85rem; }
+.bl-qty input, .bl-vendor input, .bl-price input { min-height: 34px; padding: 5px 9px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: .85rem; }
 .bl-vendor input { width: 100%; max-width: 230px; }
 .bl-vlink { margin-left: 6px; color: var(--app); vertical-align: middle; }
 .bl-price { white-space: nowrap; }

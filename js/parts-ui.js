@@ -925,14 +925,14 @@ const PartsUI = (() => {
     const all = V.mechanisms.filter((m) => liveIds.has(m.project)).flatMap((m) => m.parts).filter((p) => p.buy && !p.archived);
     const toBuy = all.filter((p) => !p.bought).sort((a, b) => a.name.localeCompare(b.name));
     const ordered = all.filter((p) => p.bought).sort((a, b) => a.name.localeCompare(b.name));
-    const lineTotal = (p) => (p.unitPrice != null ? p.unitPrice * p.qty : null);
-    const grand = toBuy.reduce((s, p) => s + (p.unitPrice != null ? p.unitPrice * p.qty : 0), 0);
+    const lineTotal = (p) => (p.unitPrice != null && p.buyQty != null ? p.unitPrice * p.buyQty : null);
+    const grand = toBuy.reduce((s, p) => s + (lineTotal(p) || 0), 0);
     const money = (n) => n == null ? "" : "$" + Number(n).toFixed(2);
 
     const rowHTML = (p, isOrdered) => `<tr class="bl-row${isOrdered ? " done" : ""}">
       <td class="bl-check"><button type="button" class="bl-tick${isOrdered ? " on" : ""}" data-bought="${esc(p.key)}" data-on="${isOrdered ? "1" : "0"}" title="${isOrdered ? "Ordered — tap to move back to the Buy List" : "Mark as bought"}" aria-label="${isOrdered ? "Mark not bought" : "Mark bought"}">${icon("check")}</button></td>
       <td class="bl-name"><b>${esc(p.name)}</b><span class="hint"> · ${esc(p.mechanism)}</span></td>
-      <td class="bl-qty num">${p.qty}</td>
+      <td class="bl-qty num"><input type="number" min="1" step="1" placeholder="Qty" value="${p.buyQty != null ? p.buyQty : ""}" data-buyfield="buyQty" data-key="${esc(p.key)}" inputmode="numeric" /></td>
       <td class="bl-vendor"><input type="url" placeholder="Paste link…" value="${esc(p.vendor || "")}" data-buyfield="vendor" data-key="${esc(p.key)}" autocomplete="off" />${p.vendor ? `<a class="bl-vlink" href="${esc(p.vendor)}" target="_blank" rel="noopener" aria-label="Open vendor link">${icon("external")}</a>` : ""}</td>
       <td class="bl-price num"><span class="bl-dollar">$</span><input type="number" min="0" step="0.01" placeholder="0.00" value="${p.unitPrice != null ? p.unitPrice : ""}" data-buyfield="unitPrice" data-key="${esc(p.key)}" inputmode="decimal" /></td>
       <td class="bl-total num">${money(lineTotal(p)) || "—"}</td>
@@ -940,7 +940,7 @@ const PartsUI = (() => {
     const head = `<thead><tr><th class="bl-check"></th><th>Part Name</th><th class="num">Qty</th><th>Vendor Link</th><th class="num">Unit Price</th><th class="num">Total Price</th></tr></thead>`;
     const tableOf = (rows) => `<div class="table-wrap"><table class="bl-table">${head}<tbody>${rows.map((p) => rowHTML(p, rows === ordered)).join("")}</tbody></table></div>`;
 
-    root.innerHTML = hero("Buy List", "Every part flagged “Need to buy”. Add a vendor link and unit price, then tick a part off once it's ordered.") +
+    root.innerHTML = hero("Buy List", "Every part flagged “Need to buy”. Fill in how many to buy, a vendor link and the unit price, then tick a part off once it's ordered.") +
       `<section class="card bl-card">
         <div class="sr-head"><h2 style="margin:0">${icon("coins")} Buy List: ${money(grand) || "$0.00"}</h2>
           <span class="hint">${toBuy.length} ${toBuy.length === 1 ? "part" : "parts"} to order</span></div>

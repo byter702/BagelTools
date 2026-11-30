@@ -235,7 +235,8 @@ const Parts = (() => {
           done: !!stages.length && stage === stages.length - 1, resolved: !!rec.resolved, archived: !!rec.archived,
           overridden: !!rec.typeOverride, mechanism: m.name, mechId: m.id, project: m.project, onshapeUrl: m.link || null,
           drawing: rec.drawing ? rec.drawing.name : null, dxf: rec.dxf ? rec.dxf.name : null, seq: rec.seq || 0,
-          buy: !!rec.buy, bought: !!rec.bought, vendor: rec.vendor || "", unitPrice: rec.unitPrice != null ? rec.unitPrice : null });
+          buy: !!rec.buy, bought: !!rec.bought, vendor: rec.vendor || "", unitPrice: rec.unitPrice != null ? rec.unitPrice : null,
+          buyQty: rec.buyQty != null ? rec.buyQty : null });
       }
       return { id: m.id, name: m.name, project: m.project, link: m.link || "", parts };
     });
@@ -417,6 +418,7 @@ const Parts = (() => {
     const r = partOr(s, key);
     if (field === "vendor") { const v = String(value || "").trim(); if (v) r.vendor = v; else delete r.vendor; }
     else if (field === "unitPrice") { const n = parseFloat(value); if (isFinite(n) && n >= 0) r.unitPrice = Math.round(n * 100) / 100; else delete r.unitPrice; }
+    else if (field === "buyQty") { const n = parseInt(value, 10); if (isFinite(n) && n > 0) r.buyQty = n; else delete r.buyQty; }
   });
 
   /* ---- Part changes ------------------------------------------------------------ */
