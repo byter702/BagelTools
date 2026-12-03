@@ -164,6 +164,10 @@ const Parts = (() => {
     const d = db(); if (!d || unsub) return;
     unsub = stateRef(d).onSnapshot((snap) => {
       const data = snap.exists ? snap.data() : {};
+      // Skip the echo of a change we already applied locally (same rev): it would
+      // otherwise cost a second full board re-render per action, which is what
+      // makes phones lag. rev is a monotonic counter bumped on every write.
+      if (cache && typeof data.rev === "number" && data.rev === (Number(cache.rev) || 0)) return;
       lastBy = data.by || "";
       cache = normalize(data); ready = true; listenErr = null; fire();
     }, (e) => { console.warn("[Parts] listen failed", e); listenErr = e; ready = true; if (!cache) cache = normalize({}); fire(); });

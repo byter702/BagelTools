@@ -774,7 +774,7 @@
   function scouterAvatar(sc, cls = "sc-avatar") {
     const bagel = bagelOf(sc);
     if (bagel) return Avatars.img(bagel, cls);
-    return `<img class="${cls}" src="${(sc && sc.profilePic) || DEFAULT_PFP}" alt="" />`;
+    return `<img class="${cls}" src="${(sc && sc.profilePic) || DEFAULT_PFP}" alt="" loading="lazy" decoding="async" />`;
   }
 
   /* ===========================================================================
