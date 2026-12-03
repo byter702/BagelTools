@@ -10,7 +10,7 @@
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const icon = (name, cls = "ico") => `<svg class="${cls}" aria-hidden="true"><use href="#ic-${name}"/></svg>`;
   // When this build went out (team time). Bump on every deploy; shown on the home page.
-  const DEPLOYED_AT = 1796271194000;
+  const DEPLOYED_AT = 1796271562000;
   function deployStamp() {
     try {
       const p = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Los_Angeles", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })
@@ -897,9 +897,8 @@
     root.innerHTML = `
       <section class="hub">
         <header class="hub-hero">
-          <span class="pg-eyebrow">FRC 702 · Bagel Bytes · ${esc(GAME.seasonLabel)}</span>
-          <div class="hub-titlerow"><h2 class="hub-title">Bagel<span>Tools</span></h2><span class="hub-deploy" title="When this version went live">Deployed as of ${esc(deployStamp())}</span></div>
-          <p class="pg-sub">${greet}${u ? `, <b>${esc(u.first)}</b>` : ""}. ${s.eventName ? `You're on <b>${esc(s.eventName)}</b>.` : "Pick an app to get going."}</p>
+          <h2 class="hub-title">Bagel<span>Tools</span></h2>
+          <p class="pg-sub">${greet}${u ? `, <b>${esc(u.first)}</b>` : ""}.</p>
         </header>
         <div class="hub-grid" style="--cols:${apps.length}">${apps.map(tile).join("")}</div>
         <div class="hub-extra">
@@ -1018,6 +1017,7 @@
     $("#pageTitle").textContent = r === "teams" ? (evNavName() || "Event") : route.title;
     // BagelTools: home has no sidebar; every other page lives inside its app's sidebar
     const isHome = route === routes.home;
+    const dep = $("#tbDeploy"); if (dep) { dep.textContent = "Deployed as of " + deployStamp(); dep.hidden = !isHome; }
     document.body.classList.toggle("is-home", isHome);
     renderSidebar(isHome ? null : appFor(route.navAs || r), route.navAs || r);
     app.classList.remove("nav-open");
