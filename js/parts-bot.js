@@ -41,13 +41,19 @@
       (m.parts || []).forEach(function (p) {
         if (!Parts.readyToMake(p)) return;
         var uids = byPart[p.key] || [];
-        if (uids.length) out.push({ key: p.key, label: p.type + "-" + p.name, uids: uids });
+        if (uids.length) out.push({ key: p.key, label: p.type + "-" + p.name, uids: uids, file: !!(p.drawing || p.dxf) });
       });
     });
     return out;
   }
 
+  // Deep link to the board, opened on this part with only the viewer's parts shown.
+  function partLink(key) {
+    try { return location.origin + location.pathname + "#/parts/" + encodeURIComponent(key); } catch (e) { return ""; }
+  }
+
   var labelByKey = {};   // remembered so a ping still has a name even if the part just changed
+  var fileByKey = {};    // whether a part has a drawing/DXF, so the ping can link to it
 
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
@@ -72,7 +78,7 @@
     if (running || !hasWebhook() || !window.Parts) return;
     var s = Parts.state(); if (!s || !s.parts) return;
     var ra = readyAssignments();
-    ra.forEach(function (r) { labelByKey[r.key] = r.label; });
+    ra.forEach(function (r) { labelByKey[r.key] = r.label; fileByKey[r.key] = r.file; });
 
     // First run ever: adopt whatever's ready now as the baseline, ping nothing.
     if (!s.pingSeeded) {
@@ -99,7 +105,9 @@
       for (var i = 0; i < claimed.length; i++) {
         var key = claimed[i][0], uid = claimed[i][1], id = discordId(uid);
         if (!id) continue;
-        try { await post(webhook(), "<@" + id + ">, you are ready to make " + (labelByKey[key] || key) + "."); }
+        var msg = "<@" + id + ">, you are ready to make " + (labelByKey[key] || key) + ".";
+        if (fileByKey[key]) { var link = partLink(key); if (link) msg += "\nOpen it to grab the file: " + link; }
+        try { await post(webhook(), msg); }
         catch (e) { /* leave it claimed; the digest can recover a missed ping */ }
       }
     } catch (e) { /* transaction lost a race — fine, another tab handled it */ }

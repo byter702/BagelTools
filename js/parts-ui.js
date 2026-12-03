@@ -168,7 +168,26 @@ const PartsUI = (() => {
 
   function board(root, scope) {
     if (!gate(root, board, "Parts")) return;
+    const opened = openFromHash();   // a Discord link → open that part, filtered to me
     renderScoped(root, scope || "full");
+    if (opened) { const el = root.querySelector(".bp-part.open"); if (el) setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "center" }), 60); }
+  }
+  // A link like #/parts/<encoded part key> (from a Discord ping): show only my
+  // parts in that project and open the part so its file is one tap away. The key
+  // is consumed from the URL so later redraws don't keep re-applying it.
+  function openFromHash() {
+    const seg = (location.hash.replace(/^#\/?/, "").split("/")[1]) || "";
+    if (!seg) return false;
+    let key; try { key = decodeURIComponent(seg); } catch (e) { key = seg; }
+    try { history.replaceState(null, "", location.pathname + location.search + "#/parts"); } catch (e) { /* older browsers */ }
+    const p = partByKey(key);
+    if (!p) { H.toast("That part isn't on the board anymore.", "err"); return false; }
+    activeProject = p.project; ls.set("project", activeProject);
+    activeMech = p.mechId;
+    const myCard = V.people.find((x) => x.project === p.project && x.uid === meId() && (x.parts || []).includes(key));
+    activePerson = myCard ? myCard.id : null;   // "showing only your parts" when it's mine
+    activeAlert = null; expandedKey = key;
+    return true;
   }
   function headerHTML(proj) {
     const size = Parts.sizeOf();
