@@ -9,6 +9,18 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const icon = (name, cls = "ico") => `<svg class="${cls}" aria-hidden="true"><use href="#ic-${name}"/></svg>`;
+  // When this build went out (team time). Bump on every deploy; shown on the home page.
+  const DEPLOYED_AT = 1796271194000;
+  function deployStamp() {
+    try {
+      const p = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Los_Angeles", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })
+        .formatToParts(new Date(DEPLOYED_AT)).reduce((o, x) => (o[x.type] = x.value, o), {});
+      return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}:${p.second}`;
+    } catch (e) {
+      const d = new Date(DEPLOYED_AT), z = (n) => String(n).padStart(2, "0");
+      return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`;
+    }
+  }
   const fmt = (n, d = 1) => (n == null || isNaN(n)) ? "–" : Number(n).toFixed(d).replace(/\.0$/, "");
   // A match's ID in scouting records: quals keep their number ("12"), playoffs use
   // "SF3" (double-elim match 3) or "F2" (finals game 2). qTag() is the short label.
@@ -886,7 +898,7 @@
       <section class="hub">
         <header class="hub-hero">
           <span class="pg-eyebrow">FRC 702 · Bagel Bytes · ${esc(GAME.seasonLabel)}</span>
-          <h2 class="hub-title">Bagel<span>Tools</span></h2>
+          <div class="hub-titlerow"><h2 class="hub-title">Bagel<span>Tools</span></h2><span class="hub-deploy" title="When this version went live">Deployed as of ${esc(deployStamp())}</span></div>
           <p class="pg-sub">${greet}${u ? `, <b>${esc(u.first)}</b>` : ""}. ${s.eventName ? `You're on <b>${esc(s.eventName)}</b>.` : "Pick an app to get going."}</p>
         </header>
         <div class="hub-grid" style="--cols:${apps.length}">${apps.map(tile).join("")}</div>

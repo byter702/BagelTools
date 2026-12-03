@@ -3193,6 +3193,8 @@ body.prime-on .bs-row.ours, body.prime-on .bs-pod.ours { box-shadow: inset 5px 0
 .hub-hero { text-align: center; margin: 4px 0 24px; }
 .hub-title { margin: 6px 0 6px; font-size: clamp(2.4rem, 6vw, 4rem); line-height: 1; letter-spacing: .02em; animation: hubTitle .7s cubic-bezier(.2,.9,.25,1.1) both; }
 .hub-title span { color: var(--secondary); }
+.hub-titlerow { display: inline-flex; align-items: baseline; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.hub-deploy { font-size: .72rem; font-weight: 600; color: var(--text-mut); letter-spacing: .02em; white-space: nowrap; }
 .hub-hero .pg-sub { margin: 0 auto; max-width: 620px; }
 @keyframes hubTitle { from { opacity: 0; transform: translateY(-12px) scale(.96); letter-spacing: .2em; } to { opacity: 1; transform: none; } }
 .hub-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
