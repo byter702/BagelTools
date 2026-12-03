@@ -41,7 +41,7 @@
       (m.parts || []).forEach(function (p) {
         if (!Parts.readyToMake(p)) return;
         var uids = byPart[p.key] || [];
-        if (uids.length) out.push({ key: p.key, label: p.type + "-" + p.name, uids: uids, file: !!(p.drawing || p.dxf) });
+        if (uids.length) out.push({ key: p.key, label: p.type + "-" + p.name, uids: uids });
       });
     });
     return out;
@@ -51,22 +51,27 @@
   function partLink(key) {
     try { return location.origin + location.pathname + "#/parts/" + encodeURIComponent(key); } catch (e) { return ""; }
   }
+  // Escape the bits that would break a [name](link) masked link.
+  function mdEscape(s) { return String(s || "").replace(/([\[\]])/g, "\\$1"); }
 
   var labelByKey = {};   // remembered so a ping still has a name even if the part just changed
-  var fileByKey = {};    // whether a part has a drawing/DXF, so the ping can link to it
 
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
-  // POST one message; retry once on Discord's rate limit.
-  async function post(url, content) {
+  // POST one message; retry once on Discord's rate limit. An optional embed lets us
+  // use a masked [name](link) — Discord only makes those clickable inside embeds,
+  // not in plain content. The @mention stays in content so it still notifies.
+  async function post(url, content, embed) {
+    var body = { content: content, allowed_mentions: { parse: ["users"] } };
+    if (embed) body.embeds = [embed];
     var res = await fetch(url, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: content, allowed_mentions: { parse: ["users"] } }),
+      body: JSON.stringify(body),
     });
     if (res.status === 429) {
       var j = await res.json().catch(function () { return {}; });
       await sleep((Number(j.retry_after) || 1) * 1000 + 150);
-      return post(url, content);
+      return post(url, content, embed);
     }
     if (!res.ok) throw new Error("webhook " + res.status);
     return true;
@@ -78,7 +83,7 @@
     if (running || !hasWebhook() || !window.Parts) return;
     var s = Parts.state(); if (!s || !s.parts) return;
     var ra = readyAssignments();
-    ra.forEach(function (r) { labelByKey[r.key] = r.label; fileByKey[r.key] = r.file; });
+    ra.forEach(function (r) { labelByKey[r.key] = r.label; });
 
     // First run ever: adopt whatever's ready now as the baseline, ping nothing.
     if (!s.pingSeeded) {
@@ -105,9 +110,10 @@
       for (var i = 0; i < claimed.length; i++) {
         var key = claimed[i][0], uid = claimed[i][1], id = discordId(uid);
         if (!id) continue;
-        var msg = "<@" + id + ">, you are ready to make " + (labelByKey[key] || key) + ".";
-        if (fileByKey[key]) { var link = partLink(key); if (link) msg += "\nOpen it to grab the file: " + link; }
-        try { await post(webhook(), msg); }
+        var label = labelByKey[key] || key, link = partLink(key);
+        // The part NAME is the link (opens the board on this part, only your parts).
+        var embed = { description: "**[" + mdEscape(label) + "](" + link + ")**", color: 0xF2A33C };
+        try { await post(webhook(), "<@" + id + ">, you are ready to make:", embed); }
         catch (e) { /* leave it claimed; the digest can recover a missed ping */ }
       }
     } catch (e) { /* transaction lost a race — fine, another tab handled it */ }
