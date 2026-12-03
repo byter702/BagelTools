@@ -10,15 +10,16 @@
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const icon = (name, cls = "ico") => `<svg class="${cls}" aria-hidden="true"><use href="#ic-${name}"/></svg>`;
   // When this build went out (team time). Bump on every deploy; shown on the home page.
-  const DEPLOYED_AT = 1796271562000;
+  const DEPLOYED_AT = 1796271797000;
   function deployStamp() {
     try {
-      const p = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Los_Angeles", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })
+      const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", month: "2-digit", day: "2-digit", year: "2-digit", hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true })
         .formatToParts(new Date(DEPLOYED_AT)).reduce((o, x) => (o[x.type] = x.value, o), {});
-      return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}:${p.second}`;
+      return `${p.month}/${p.day}/${p.year} ${p.hour}:${p.minute}:${p.second} ${(p.dayPeriod || "").toUpperCase()}`;
     } catch (e) {
       const d = new Date(DEPLOYED_AT), z = (n) => String(n).padStart(2, "0");
-      return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`;
+      let h = d.getHours(); const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12;
+      return `${z(d.getMonth() + 1)}/${z(d.getDate())}/${z(d.getFullYear() % 100)} ${h}:${z(d.getMinutes())}:${z(d.getSeconds())} ${ap}`;
     }
   }
   const fmt = (n, d = 1) => (n == null || isNaN(n)) ? "–" : Number(n).toFixed(d).replace(/\.0$/, "");
