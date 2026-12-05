@@ -4611,6 +4611,20 @@ button.pb-row:hover { background: color-mix(in srgb, var(--ally) 12%, var(--surf
 .as-rbar s { display: block; height: 100%; width: 0; border-radius: 7px; background: var(--c); transition: width .3s ease; }
 .as-rrow em { font-style: normal; font-family: var(--font-display); font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
 .as-rrow.firing em { color: var(--c); text-shadow: 0 0 12px var(--c); }
+/* Spotlight: hand-track one robot with the mouse */
+.as-spot { padding: 10px 12px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+.as-spot.on { border-color: var(--app, #fb923c); background: color-mix(in srgb, var(--app, #fb923c) 10%, var(--bg-2)); }
+.as-spot-h { display: flex; align-items: center; gap: 6px; font-size: .82rem; }
+.as-spot-h b { font-family: var(--font-display); font-weight: 800; }
+.as-spot-h span { color: var(--text-mut); font-size: .74rem; }
+.as-spot-h .ico { width: 15px; height: 15px; color: var(--app, #fb923c); }
+.as-spot-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.as-spot-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-dim); font-size: .78rem; font-weight: 700; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.as-spot-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.as-spot-chip:hover { border-color: var(--c, var(--app)); }
+.as-spot-chip.on { background: var(--c); border-color: transparent; color: #0a0e13; }
+.as-spot-chip.off { color: var(--danger); }
+.as-spot-chip.off .ico { width: 13px; height: 13px; }
 .as-rrow.firing i { box-shadow: 0 0 10px var(--c); }
 .as-field { display: flex; flex-direction: column; gap: 6px; }
 .as-field canvas { width: 100%; height: auto; display: block; }

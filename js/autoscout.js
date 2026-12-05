@@ -830,6 +830,18 @@ const AutoScout = (() => {
     }
     const sceneDiff = (a, b) => { let s = 0; for (let k = 0; k < a.length; k++) s += Math.abs(a[k] - b[k]); return s / a.length; };
 
+    // Spotlight: a scout pins ONE robot's position by hand (its mouse), so that robot
+    // is tracked perfectly even when the auto-tracker would struggle. x,y are in
+    // processing pixels; pass i = null to clear.
+    let spot = null;
+    const spotlight = (i, x, y) => { spot = (i == null || i < 0) ? null : { i: i | 0, x, y }; };
+    function applySpot() {
+      if (!spot || !robots[spot.i]) return;
+      const r = robots[spot.i];
+      r.cx = Math.max(0, Math.min(W - 1, spot.x)); r.cy = Math.max(0, Math.min(H - 1, spot.y));
+      r.vx = 0; r.vy = 0; r.lost = 0; r.weak = 0; r.colorBad = 0; r.off = false; r.pend = null;
+    }
+
     function step(rgba, t, model) {
       px = rgba; frames++;
       thumb(thumbNow);
@@ -845,7 +857,7 @@ const AutoScout = (() => {
       lastT = t;
       classify(px, N, cls, isPiece);
       if (frames === 1) { markFieldColors(); learnFloor(); robots.forEach(seedTemplate); const d = detectBumpers(); robots.forEach((r) => bumperOffset(r, d)); measurePiece(); }
-      else { updateRobots(dt, model); motionCheck(); }
+      else { updateRobots(dt, model); motionCheck(); applySpot(); } // applySpot pins the spotlit robot to the scout's mouse
       // fresh = piece-colored now but in neither of the last two frames
       for (let i = 0; i < N; i++) fresh[i] = (cls[i] & 1) && !prev1[i] && !prev2[i] ? 1 : 0;
       if (warm >= 3) {
@@ -968,7 +980,7 @@ const AutoScout = (() => {
     // for tuning: how alike the robots' color fingerprints are (1 = identical)
     const colorPairs = () => robots.map((a) => robots.map((b) => +bc(a.h0, b.h0).toFixed(2)));
     const tune = (o) => { if (o.bandUp) BAND_UP = o.bandUp; if (o.bandX != null) BAND_X = o.bandX; if (o.big != null) BIG = o.big; if (o.show != null) SHOW = o.show; if (o.rad != null) RAD = o.rad; if (o.fast != null) FAST = o.fast; if (o.carry != null) CARRY = o.carry; if (o.wDist != null) W_DIST = o.wDist; if (o.wLook != null) W_LOOK = o.wLook; if (o.wCol != null) W_COL = o.wCol; if (o.wNone != null) W_NONE = o.wNone; if (o.mOn != null) M_ON = o.mOn; if (o.mThr != null) M_THR = o.mThr; if (o.mFrames != null) M_FRAMES = o.mFrames; if (o.mLost != null) M_LOST = o.mLost; if (o.bEma != null) B_EMA = o.bEma; };
-    return { step, view, tally, finish, relocate, periodAt, debug, tune, colorPairs, shown: () => shown, bumpers: () => (px ? detectBumpers() : null), get frames() { return frames; }, get skipped() { return skipped; } };
+    return { step, view, tally, finish, relocate, spotlight, periodAt, debug, tune, colorPairs, shown: () => shown, bumpers: () => (px ? detectBumpers() : null), get frames() { return frames; }, get skipped() { return skipped; } };
   }
 
   return { create, findRobots, snapBox, homography, applyH, PIECES };
