@@ -4523,6 +4523,15 @@ button.pb-row:hover { background: color-mix(in srgb, var(--ally) 12%, var(--surf
 .as-stage-msg.warn { background: #b4532a; }
 .as-side { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 12px; }
 @media (max-width: 1100px) { .as-side { position: static; } }
+/* Bigger video: stage takes the full width (side panel drops below) and is capped to
+   the viewport height so robots are large and easy to see/track. */
+.as-bigbtn { position: absolute; top: 10px; right: 10px; z-index: 4; width: 36px; height: 36px; border-radius: 10px; border: 1px solid rgba(255,255,255,.28); background: rgba(10,14,19,.6); color: #fff; font-size: 19px; line-height: 1; cursor: pointer; display: grid; place-items: center; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); transition: background .15s, transform .08s; }
+.as-bigbtn:hover { background: rgba(10,14,19,.85); }
+.as-bigbtn:active { transform: scale(.92); }
+.as-bigbtn.on { background: var(--app, #fb923c); color: #0a0e13; border-color: transparent; }
+.as-work.as-big { grid-template-columns: 1fr; }
+.as-work.as-big .as-stage-col { max-width: calc((100vh - 150px) * 16 / 9); width: 100%; margin: 0 auto; }
+.as-work.as-big .as-side { position: static; }
 .as-panel { padding: 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
 .as-panel h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: .86rem; letter-spacing: .04em; }
 .as-panel h3 .ico { width: 18px; height: 18px; color: var(--primary); }
@@ -4631,6 +4640,10 @@ button.pb-row:hover { background: color-mix(in srgb, var(--ally) 12%, var(--surf
 .as-fcol-h { display: flex; align-items: baseline; justify-content: space-between; }
 .as-fcol-h b { font-family: var(--font-display); font-weight: 900; letter-spacing: .12em; color: var(--ally); }
 .as-fcol-h em { font-style: normal; font-family: var(--font-display); font-size: 1.5rem; font-weight: 900; color: var(--ally); }
+.as-fscore2 { display: flex; gap: 8px; flex-wrap: wrap; }
+.as-fscore2 span { display: inline-flex; align-items: center; gap: 5px; flex: 1 1 0; min-width: 0; justify-content: center; padding: 6px 10px; border-radius: 10px; background: var(--surface-2); font-size: .74rem; font-weight: 700; color: var(--text-dim); }
+.as-fscore2 span .ico { width: 13px; height: 13px; }
+.as-fscore2 b { font-size: 1.05rem; font-weight: 900; color: var(--text); font-family: var(--font-display); }
 .as-frow { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "bar team pts" "bar stats stats"; column-gap: 12px; row-gap: 8px;
   padding: 12px 14px 12px 10px; border-radius: 13px; background: var(--bg-2); border: 1px solid var(--border); animation: dsIn .4s ease both; animation-delay: calc(var(--i) * 90ms); }
 .as-fbar { grid-area: bar; width: 5px; border-radius: 4px; background: var(--c); }

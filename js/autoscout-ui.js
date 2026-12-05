@@ -258,7 +258,7 @@ const AutoScoutUI = (() => {
       t0: null, roi: { x: 0, y: 0.09, w: 1, h: 0.91 }, hubs: { red: null, blue: null }, corners: null,
       robots: [...teamsOf(m, "red").map((t, i) => ({ team: t, alliance: "red", slot: i })), ...teamsOf(m, "blue").map((t, i) => ({ team: t, alliance: "blue", slot: i }))]
         .map((r) => ({ ...r, box: null, color: SLOT[r.alliance][r.slot] })),
-      tool: "start", pick: null, speed: 1, wide: false, ask: ls.get("ask", true), asked: {}, lostPrompt: null, check: false, lastPhase: null,
+      tool: "start", pick: null, speed: 1, wide: false, big: ls.get("big", false), ask: ls.get("ask", true), asked: {}, lostPrompt: null, check: false, lastPhase: null,
       engine: null, running: false, paused: false, proc: null, lastImg: null, t: 0, rate: [], startWall: 0, lastPanel: 0,
       destroyed: false, raf: 0,
     };
@@ -280,6 +280,7 @@ const AutoScoutUI = (() => {
       <div class="as-work" id="asWork">
         <div class="as-stage-col">
           <div class="as-stage" id="asStage"><div class="as-src" id="asSrc"></div><canvas class="as-ovl" id="asOvl"></canvas>
+            <button class="as-bigbtn" id="asBig" type="button" title="Bigger video (easier to see and track robots)" aria-label="Toggle bigger video">⤢</button>
             <div class="as-stage-msg" id="asMsg" hidden></div></div>
           <div class="as-under" id="asUnder"></div>
         </div>
@@ -289,6 +290,17 @@ const AutoScoutUI = (() => {
     const stage = $("#asStage", root), src = $("#asSrc", root), ovl = $("#asOvl", root), side = $("#asSide", root), under = $("#asUnder", root);
     const work = $("#asWork", root), resultsEl = $("#asResults", root);
     const octx = ovl.getContext("2d");
+
+    // Bigger video: give the stage the full width (side panel drops below) and cap it
+    // to the viewport height, so robots are easier to see — and, for a cropped YouTube
+    // capture, read at more pixels so the tracker has more to work with.
+    function applyBig() {
+      work.classList.toggle("as-big", !!st.big);
+      const b = $("#asBig", root); if (b) { b.classList.toggle("on", !!st.big); b.textContent = st.big ? "⤡" : "⤢"; b.title = st.big ? "Back to normal size" : "Bigger video (easier to see and track robots)"; }
+      redraw();
+    }
+    { const bb = $("#asBig", root); if (bb) bb.onclick = () => { st.big = !st.big; ls.set("big", st.big); applyBig(); }; }
+    applyBig();
 
     function drawSteps() {
       const order = ["video", "tag", "track", "results"], at = order.indexOf(st.step);
@@ -552,7 +564,9 @@ const AutoScoutUI = (() => {
           if (near(b.x + b.w, b.y + b.h)) { drag = { kind: "box-size", i }; break; }
           if (nx > b.x && nx < b.x + b.w && ny > b.y && ny < b.y + b.h && st.pick == null) { drag = { kind: "box-move", i, ox: nx - b.x, oy: ny - b.y }; break; }
         }
-        if (!drag && st.pick != null && typeof st.pick === "number") { placeRobot(st.pick, nx, ny); drawSide(); redraw(); }
+        // picked a robot on empty space: start drawing a box. A real drag uses that
+        // exact box (no snapping to the nearest robot); a plain tap still snaps.
+        if (!drag && st.pick != null && typeof st.pick === "number") drag = { kind: "box-draw", i: st.pick, x0: nx, y0: ny, moved: false };
       } else if (st.tool === "corners") {
         const c = st.corners || (st.corners = defaultCorners());
         const k = c.findIndex(([a, b]) => near(a, b));
@@ -582,10 +596,25 @@ const AutoScoutUI = (() => {
         const cx = b.x + b.w / 2, cy = b.y + b.h / 2; rb.off = cx < 0 || cx > 1 || cy < 0 || cy > 1;
       }
       else if (drag.kind === "box-size") { const b = st.robots[drag.i].box; b.w = Math.max(0.012, nx - b.x); b.h = Math.max(0.012, ny - b.y); }
+      else if (drag.kind === "box-draw") {
+        const r = st.robots[drag.i];
+        const w = Math.abs(nx - drag.x0), h = Math.abs(ny - drag.y0);
+        if (w > 0.012 || h > 0.012) drag.moved = true;
+        r.off = false; // a box drawn on the video → use it exactly, no snapping
+        r.box = { x: Math.min(drag.x0, nx), y: Math.min(drag.y0, ny), w: Math.max(0.012, w), h: Math.max(0.012, h) };
+      }
       else if (drag.kind === "corner") st.corners[drag.k] = [nx, ny];
       redraw();
     });
-    const endDrag = () => { if (drag) { drag = null; drawSide(); redraw(); } };
+    const endDrag = () => {
+      if (!drag) return;
+      if (drag.kind === "box-draw") {
+        const r = st.robots[drag.i];
+        if (drag.moved) { const next = st.robots.findIndex((o) => !o.box); st.pick = next >= 0 ? next : null; } // keep the drawn box exactly
+        else { r.box = null; placeRobot(drag.i, drag.x0, drag.y0); } // a tap: snap to the nearest bumper as before
+      }
+      drag = null; drawSide(); redraw();
+    };
     ovl.addEventListener("pointerup", endDrag);
     ovl.addEventListener("pointercancel", endDrag);
 
@@ -771,10 +800,10 @@ const AutoScoutUI = (() => {
               ${st.tool === k ? `<div class="as-tag-b">${body[k]}</div>` : ""}
             </section>`).join("")}</div>
           <div class="as-go">
-            <div class="seg as-speed">${(st.kind === "file" ? [1, 2, 3] : [1, 1.5, 2]).map((s) => `<button data-speed="${s}" class="${st.speed === s ? "on" : ""}">${s}×</button>`).join("")}</div>
+            <div class="seg as-speed">${(st.kind === "file" ? [0.5, 1, 2, 3] : [0.5, 1, 1.5, 2]).map((s) => `<button data-speed="${s}" class="${st.speed === s ? "on" : ""}">${s}×</button>`).join("")}</div>
             <label class="as-ask"><input type="checkbox" id="asAsk"${st.ask ? " checked" : ""} /><span>Pause and ask me when it loses a robot <small>Plus a quick check at each period change. Most accurate: a tap fixes a box and it carries on</small></span></label>
             <button class="btn primary" id="asStart"${rd.start && rd.hubs && rd.robots ? "" : " disabled"}>${icon("scan")} Start Auto Scout</button>
-            <span class="muted as-eta-pre">${icon("clock")} About ${mmss(END / st.speed + 4)} to watch${st.speed > 1 ? "" : " · 1× is the most accurate"}</span>
+            <span class="muted as-eta-pre">${icon("clock")} About ${mmss(END / st.speed + 4)} to watch${st.speed < 1 ? " · slower = easier to track" : st.speed > 1 ? "" : " · 0.5× or 1× tracks best"}</span>
           </div></div>`;
       }
       wireTag();
@@ -1100,7 +1129,9 @@ const AutoScoutUI = (() => {
             <span class="muted">${esc(d.by || "Someone")} · ${esc(new Date(d.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))} · ${plural(d.frames || 0, "frame")} read</span></header>
           <div class="as-final-cols">${["red", "blue"].map((al) => {
             const list = byAl(al), fuelSum = list.reduce((s, r) => s + (r.fuel || 0), 0), off = d.official ? d.official[al] : null;
+            const countedSum = list.reduce((s, r) => s + (r.counted || 0), 0), extrapSum = list.reduce((s, r) => s + (r.points || 0), 0);
             return `<div class="as-fcol ${al}"><div class="as-fcol-h"><b>${al === "red" ? "RED" : "BLUE"}</b><em>${m.alliances ? m.alliances[al].score : ""}</em></div>
+              <div class="as-fscore2"><span title="Points from what Auto Scout actually saw go in">${icon("scan")} Counted <b>${countedSum}</b></span><span title="Scaled up by each robot's contribution to match the real total">${icon("chart")} Extrapolated <b>${extrapSum}</b></span></div>
               ${list.map((r, k) => `<div class="as-frow" style="--c:${colorOf(r.team)};--i:${k}">
                 <i class="as-fbar"></i>
                 <div class="as-fteam"><a href="#/team/${esc(r.team)}"><b>${esc(r.team)}</b></a><span>${esc(H.nameFor(r.team) || "")}</span>

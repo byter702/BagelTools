@@ -935,6 +935,9 @@ const AutoScout = (() => {
           o.climb = (off.climbs || [])[k] || 0;
           o.climbLabel = (off.climbLabels || [])[k] || "";
           o.points = o.fuel * (off.piecePoints || 1) + o.climb;
+          // "counted" = points from what Auto Scout actually SAW go in (traced makes),
+          // before scaling to the scoreboard; o.points is the extrapolated figure.
+          o.counted = (o.makes || 0) * (off.piecePoints || 1) + o.climb;
           o.lift = +lift.toFixed(2);
         });
       });
