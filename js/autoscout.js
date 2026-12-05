@@ -193,7 +193,7 @@ const AutoScout = (() => {
     let M_ON = true, M_THR = 2, M_FRAMES = 120, M_LOST = false, B_EMA = false;
     const stack = new Int32Array(N);
     const thumbNow = new Float32Array(32 * 18), thumbRef = new Float32Array(32 * 18);
-    let warm = 0, frames = 0, skipped = 0, lastT = null, haveRef = false, offField = false, px = null;
+    let warm = 0, frames = 0, skipped = 0, lastT = null, haveRef = false, offField = false, offStreak = 0, px = null;
     const fieldW = (cfg.field && cfg.field.w) || 651.2, fieldH = (cfg.field && cfg.field.h) || 317.7;
     const Hm = cfg.corners ? homography(cfg.corners, [[0, 0], [fieldW, 0], [fieldW, fieldH], [0, fieldH]]) : null;
     const periods = cfg.periods || [];
@@ -846,12 +846,23 @@ const AutoScout = (() => {
       px = rgba; frames++;
       thumb(thumbNow);
       if (!haveRef) { thumbRef.set(thumbNow); haveRef = true; }
-      // a replay, a close-up or an ad: wait for the field camera to come back
-      if (sceneDiff(thumbNow, thumbRef) > (offField ? 26 : 34)) {
-        offField = true; skipped++; warm = 0; tracks = []; lastT = t; still.fill(0);
-        return { off: true };
+      // A replay, close-up or ad looks TOTALLY different and STAYS that way. A pan,
+      // zoom, flash or burst of motion only spikes for a frame or two — don't mistake
+      // those for the field camera cutting away. So require a big difference that holds
+      // for a few frames before declaring the field gone, and self-heal if it sticks
+      // (a bad first reference frame, or the camera settling on a new framing).
+      const sd = sceneDiff(thumbNow, thumbRef);
+      if (sd > (offField ? 34 : 62)) {
+        offStreak++;
+        if (offField && offStreak > 120) { thumbRef.set(thumbNow); offField = false; offStreak = 0; robots.forEach((r) => { r.lost = Math.max(r.lost, 16); }); }
+        else if (offField || offStreak >= 3) {
+          offField = true; skipped++; warm = 0; tracks = []; lastT = t; still.fill(0);
+          return { off: true };
+        }
+      } else {
+        offStreak = 0;
+        if (offField) { offField = false; robots.forEach((r) => { r.lost = Math.max(r.lost, 16); }); }
       }
-      if (offField) { offField = false; robots.forEach((r) => { r.lost = Math.max(r.lost, 16); }); }
       for (let k = 0; k < thumbRef.length; k++) thumbRef[k] += (thumbNow[k] - thumbRef[k]) * 0.01;
       const dt = lastT == null ? 1 / 30 : Math.max(1 / 90, Math.min(1, t - lastT));
       lastT = t;
