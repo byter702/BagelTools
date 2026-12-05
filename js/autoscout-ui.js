@@ -282,13 +282,14 @@ const AutoScoutUI = (() => {
         <div class="as-stage-col">
           <div class="as-stage" id="asStage"><div class="as-src" id="asSrc"></div><canvas class="as-ovl" id="asOvl"></canvas>
             <button class="as-bigbtn" id="asBig" type="button" title="Bigger video (easier to see and track robots)" aria-label="Toggle bigger video">⤢</button>
+            <div class="as-spotbox" id="asSpotBox" hidden></div>
             <div class="as-stage-msg" id="asMsg" hidden></div></div>
           <div class="as-under" id="asUnder"></div>
         </div>
         <aside class="as-side" id="asSide"></aside>
       </div>
       <div id="asResults"></div>`;
-    const stage = $("#asStage", root), src = $("#asSrc", root), ovl = $("#asOvl", root), side = $("#asSide", root), under = $("#asUnder", root);
+    const stage = $("#asStage", root), src = $("#asSrc", root), ovl = $("#asOvl", root), side = $("#asSide", root), under = $("#asUnder", root), spotBox = $("#asSpotBox", root);
     const work = $("#asWork", root), resultsEl = $("#asResults", root);
     const octx = ovl.getContext("2d");
 
@@ -537,15 +538,31 @@ const AutoScoutUI = (() => {
     const HANDLE = 12;
     // pointer → stage px (the on-screen box can be scaled by a page transition)
     const stagePt = (e) => { const r = ovl.getBoundingClientRect(); return [(e.clientX - r.left) * stage.clientWidth / (r.width || 1), (e.clientY - r.top) * stage.clientHeight / (r.height || 1)]; };
-    // Spotlight: pin the chosen robot to the mouse. x,y come from the pointer over the stage.
+    // Spotlight: pin the chosen robot to the mouse. Map straight from the fixed
+    // processing geometry — NO getImageData per move (that made the box lag badly).
     function spotlightAt(nx, ny) {
-      if (st.spotI == null || !st.engine) return;
-      const img = st.lastFrame || st.still; if (!img) return;
-      const p = procOf(st.kind === "file" ? (fileFrame() || img) : img, st.roi);
-      const [x, y] = nToP(p, st.roi, nx, ny);
-      st.engine.spotlight(st.spotI, x, y);
+      if (st.spotI == null || !st.engine || !st.procGeo) return;
+      const roi = st.roi, P = st.procGeo;
+      st.engine.spotlight(st.spotI, (nx - roi.x) / roi.w * P.W, (ny - roi.y) / roi.h * P.H);
       st.spotPos = { nx, ny };
-      if (!st.paused) redraw();
+      drawSpotBox();   // move the box element now — instant, no canvas repaint needed
+    }
+    // The spotlight box is a plain DOM element moved by CSS transform, so it tracks the
+    // mouse instantly (the browser compositor handles it) instead of waiting for the
+    // heavy canvas repaint. Hidden in crop capture (it would be read into the frame).
+    function drawSpotBox() {
+      if (!spotBox) return;
+      const crop = st.cap && st.cap.mode === "crop";
+      if (st.step !== "track" || st.spotI == null || !st.spotPos || crop) { spotBox.hidden = true; return; }
+      let wN = 0.075;
+      const vr = st.view && st.view.robots[st.spotI];
+      if (vr && st.procGeo) { const bn = boxPToN(st.procGeo, st.roi, vr); if (bn.w > 0.01) wN = bn.w; }
+      const cr = contentRect(), wPx = Math.max(16, wN * cr.w), hPx = wPx * 0.9;
+      const [cx, cy] = toScreen(st.spotPos.nx, st.spotPos.ny);
+      spotBox.hidden = false;
+      spotBox.style.width = wPx + "px"; spotBox.style.height = hPx + "px";
+      spotBox.style.color = st.robots[st.spotI].color;
+      spotBox.style.transform = `translate(${(cx - wPx / 2).toFixed(1)}px, ${(cy - hPx / 2).toFixed(1)}px)`;
     }
     ovl.addEventListener("pointerdown", (e) => {
       if (st.step === "track" && !st.paused && st.spotI != null) { const [sx, sy] = stagePt(e); const [nx, ny] = toNorm(sx, sy); spotlightAt(nx, ny); return; }
@@ -646,6 +663,7 @@ const AutoScoutUI = (() => {
     }
     function paint() {
       sizeOverlay();
+      drawSpotBox();   // keep the spotlight box synced on resize / zoom
       const W = stage.clientWidth, Hh = stage.clientHeight;
       octx.clearRect(0, 0, W, Hh);
       const tagging = st.step === "tag", tracking = st.step === "track";
@@ -701,17 +719,18 @@ const AutoScoutUI = (() => {
             return;
           }
         }
-        // spotlight: draw this robot's box right where the mouse is, following it live
-        const spotted = tracking && i === st.spotI && st.spotPos;
-        if (spotted) { const w = b ? b.w : 0.075, h = b ? b.h : 0.075; b = { x: st.spotPos.nx - w / 2, y: st.spotPos.ny - h / 2, w, h }; est = false; }
+        // spotlight: the live DOM box represents this robot (instant), so skip its
+        // canvas box in normal modes to avoid a doubled outline; in crop capture the
+        // DOM box is hidden, so fall through and draw it here (only ever while paused).
+        const spotlit = tracking && i === st.spotI;
+        if (spotlit && st.spotPos && !(st.cap && st.cap.mode === "crop")) return;
         if (!b) return;
         const [x, y] = toScreen(b.x, b.y), [x2, y2] = toScreen(b.x + b.w, b.y + b.h);
         const picked = st.pick === i;
-        if (firing >= 1.5 || spotted) { octx.shadowColor = rb.color; octx.shadowBlur = spotted ? 20 : 16; }
-        octx.strokeStyle = rb.color; octx.lineWidth = spotted ? 4 : picked ? 3.5 : 2.2; octx.setLineDash(est ? [7, 5] : []);
+        if (firing >= 1.5 || spotlit) { octx.shadowColor = rb.color; octx.shadowBlur = spotlit ? 20 : 16; }
+        octx.strokeStyle = rb.color; octx.lineWidth = spotlit ? 4 : picked ? 3.5 : 2.2; octx.setLineDash(est ? [7, 5] : []);
         octx.strokeRect(x, y, x2 - x, y2 - y); octx.setLineDash([]); octx.shadowBlur = 0;
-        label(x, y2, rb.team + (spotted ? " · spotlight" : firing >= 1.5 ? `  ${firing.toFixed(0)}/s` : ""), rb.color, { below: true, size: 11 });
-        if (spotted) { const cx = (x + x2) / 2, cy = (y + y2) / 2; octx.strokeStyle = "#fff"; octx.lineWidth = 1.5; octx.beginPath(); octx.moveTo(cx - 9, cy); octx.lineTo(cx + 9, cy); octx.moveTo(cx, cy - 9); octx.lineTo(cx, cy + 9); octx.stroke(); }
+        label(x, y2, rb.team + (spotlit ? " · spotlight" : firing >= 1.5 ? `  ${firing.toFixed(0)}/s` : ""), rb.color, { below: true, size: 11 });
         if (tagging && st.tool === "robots") { octx.fillStyle = rb.color; octx.beginPath(); octx.arc(x2, y2, 5, 0, 7); octx.fill(); }
       });
       // flights
@@ -818,7 +837,7 @@ const AutoScoutUI = (() => {
               ${st.tool === k ? `<div class="as-tag-b">${body[k]}</div>` : ""}
             </section>`).join("")}</div>
           <div class="as-go">
-            <div class="seg as-speed">${(st.kind === "file" ? [0.5, 1, 2, 3] : [0.5, 1, 1.5, 2]).map((s) => `<button data-speed="${s}" class="${st.speed === s ? "on" : ""}">${s}×</button>`).join("")}</div>
+            <div class="seg as-speed">${(st.kind === "file" ? [0.5, 0.75, 1, 2, 3] : [0.5, 0.75, 1, 1.5, 2]).map((s) => `<button data-speed="${s}" class="${st.speed === s ? "on" : ""}">${s}×</button>`).join("")}</div>
             <label class="as-ask"><input type="checkbox" id="asAsk"${st.ask ? " checked" : ""} /><span>Pause and ask me when it loses a robot <small>Plus a quick check at each period change. Most accurate: a tap fixes a box and it carries on</small></span></label>
             <button class="btn primary" id="asStart"${rd.start && rd.hubs && rd.robots ? "" : " disabled"}>${icon("scan")} Start Auto Scout</button>
             <span class="muted as-eta-pre">${icon("clock")} About ${mmss(END / st.speed + 4)} to watch${st.speed < 1 ? " · slower = easier to track" : st.speed > 1 ? "" : " · 0.5× or 1× tracks best"}</span>
@@ -1017,6 +1036,7 @@ const AutoScoutUI = (() => {
     async function finishRun() {
       if (!st.running) return;
       st.running = false; pause();
+      st.spotI = null; st.spotPos = null; drawSpotBox();
       if (st.cap) st.cap.onFrame = null;
       const res = st.engine.finish(official);
       const u = window.Auth && Auth.currentUser && Auth.currentUser();
@@ -1086,13 +1106,15 @@ const AutoScoutUI = (() => {
       const rs = $("#asResume", side); if (rs) rs.onclick = resumeRun;
       const ag = $("#asAllGood", side); if (ag) ag.onclick = () => { st.check = false; resumeRun(); };
       const hd = $("#asHidden", side); if (hd) hd.onclick = () => { if (st.lostPrompt != null) st.asked[st.lostPrompt] = performance.now() + 8000; st.lostPrompt = null; resumeRun(); };
-      $("#asStop", side).onclick = () => H.confirmDialog("Stop Auto Scout? This match's tracking so far is thrown away.", () => { st.running = false; pause(); if (st.cap) st.cap.onFrame = null; st.step = "tag"; drawSide(); redraw(); });
+      $("#asStop", side).onclick = () => H.confirmDialog("Stop Auto Scout? This match's tracking so far is thrown away.", () => { st.running = false; pause(); if (st.cap) st.cap.onFrame = null; st.step = "tag"; st.spotI = null; st.spotPos = null; drawSpotBox(); ovl.style.cursor = ""; drawSide(); redraw(); });
       $$("[data-fix]", side).forEach((b) => b.onclick = () => { if (!st.paused) pauseRun(); st.pick = Number(b.dataset.fix); drawSide(); redraw(); });
       $$("[data-spot]", side).forEach((b) => b.onclick = () => {
         const v = b.dataset.spot;
         if (st.engine) st.engine.spotlight(null);   // drop any prior pin; the new robot auto-tracks until you move the mouse
         if (v === "off") { st.spotI = null; st.spotPos = null; ovl.style.cursor = ""; }
-        else { st.spotI = Number(v); st.spotPos = null; ovl.style.cursor = "crosshair"; if (st.paused) return resumeRun(); }
+        else { st.spotI = Number(v); st.spotPos = null; ovl.style.cursor = "crosshair"; }
+        drawSpotBox();
+        if (v !== "off" && st.paused) return resumeRun();
         drawSide(); redraw();
       });
       updateTrackPanel();
