@@ -506,8 +506,9 @@ const AutoScoutUI = (() => {
       const others = st.robots.filter((o) => o.box && !o.off);
       const avgW = others.length ? others.reduce((s, o) => s + boxNToP(p, st.roi, o.box).w, 0) / others.length : p.W * 0.065;
       r.off = nx < 0 || nx > 1 || ny < 0 || ny > 1;
-      // off screen: a box at the tap (it's found when it drives in); on screen: snap to its bumper
-      r.box = boxPToN(p, st.roi, r.off ? { x: x - avgW / 2, y: y - avgW * 0.45, w: avgW, h: avgW * 0.9 } : AutoScout.snapBox(p.img.data, p.W, p.H, x, y, r.alliance, avgW));
+      // Trust the tap: a default-sized box centered exactly on the mouse — no snapping
+      // to a nearby bumper (which could flip the box onto the wrong robot).
+      r.box = boxPToN(p, st.roi, { x: x - avgW / 2, y: y - avgW * 0.45, w: avgW, h: avgW * 0.9 });
       // next untagged robot
       const next = st.robots.findIndex((o) => !o.box);
       st.pick = next >= 0 ? next : null;
@@ -1004,8 +1005,9 @@ const AutoScoutUI = (() => {
       const p = procOf(st.kind === "file" ? (fileFrame() || img) : img, st.roi);
       const [x, y] = nToP(p, st.roi, nx, ny);
       const cur = st.view && st.view.robots[i];
-      const box = AutoScout.snapBox(p.img.data, p.W, p.H, x, y, st.robots[i].alliance, cur ? cur.w : p.W * 0.065);
-      st.engine.relocate(i, box);
+      // Center the box on the mouse (keeping its current size) — trust the tap, don't snap.
+      const w = cur ? cur.w : p.W * 0.065, h = cur ? cur.h : w * 0.9;
+      st.engine.relocate(i, { x: x - w / 2, y: y - h / 2, w, h });
       st.view = st.engine.view(st.t);
       H.toast(`${st.robots[i].team} moved`);
       const wasAsked = st.lostPrompt === i;
